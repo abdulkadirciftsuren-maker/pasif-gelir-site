@@ -1,0 +1,165 @@
+---
+// Dünya Kahve Atlası: bütün kahveler kart olarak; basınca ayrıntı açılır. Bölge düğmeleri ve arama ile süzülür.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { type Lang } from '../i18n/ui';
+import { worldCoffees, worldCoffeePages, regions, kinds, countryName, coffeeName, type Region } from '../i18n/worldCoffees';
+import { getPosts, postUrl } from '../lib';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const count = worldCoffees.length;
+const L = {
+  tr: {
+    title: `Dünya Kahve Atlası: ${count} Ülkeden Kahve Çeşitleri`,
+    h1: 'Dünya Kahve Atlası',
+    desc: `Türk kahvesinden Vietnam'ın yumurtalı kahvesine: dünyadan ${count} kahve, hangi ülkeden geldiği, nasıl bir tadı olduğu ve evde nasıl yapılacağı tek sayfada.`,
+    lead: 'Bir kahvenin adına bas: nereden geldiğini, nasıl bir içecek olduğunu ve evde nasıl yapılacağını gör.',
+    all: 'Hepsi', search: 'Kahve ya da ülke ara…', what: 'Nedir?', how: 'Nasıl yapılır?', more: 'Devamını oku', none: 'Bu aramaya uygun kahve bulunamadı.', also: 'Ayrıntılı karşılaştırma için:', allTypes: 'Kahve çeşitleri rehberi',
+  },
+  de: {
+    title: `Kaffee der Welt: ${count} Kaffeespezialitäten aus aller Welt`,
+    h1: 'Kaffee der Welt',
+    desc: `Vom Türkischen Mokka bis zum vietnamesischen Eierkaffee: ${count} Kaffeespezialitäten, woher sie kommen, wie sie schmecken und wie du sie zu Hause zubereitest.`,
+    lead: 'Tippe auf einen Kaffee: Du siehst, woher er kommt, wie er schmeckt und wie du ihn zu Hause machst.',
+    all: 'Alle', search: 'Kaffee oder Land suchen …', what: 'Was ist das?', how: 'So geht’s', more: 'Weiterlesen', none: 'Kein Kaffee gefunden.', also: 'Ausführlicher Vergleich:', allTypes: 'Ratgeber Kaffeesorten',
+  },
+  en: {
+    title: `Coffees of the World: ${count} Drinks from Every Continent`,
+    h1: 'Coffees of the World',
+    desc: `From Turkish coffee to Vietnamese egg coffee: ${count} coffees from around the world, where they come from, how they taste and how to make them at home.`,
+    lead: 'Tap a coffee to see where it comes from, what it is like and how to make it at home.',
+    all: 'All', search: 'Search a coffee or country…', what: 'What is it?', how: 'How to make it', more: 'Read more', none: 'No coffee matches your search.', also: 'For a detailed comparison:', allTypes: 'Types of coffee guide',
+  },
+  ru: {
+    title: `Кофе мира: ${count} напитков из разных стран`,
+    h1: 'Кофе мира',
+    desc: `От кофе по-турецки до вьетнамского кофе с яйцом: ${count} кофейных напитков мира — откуда они, какие на вкус и как приготовить их дома.`,
+    lead: 'Нажмите на кофе: узнаете, откуда он, какой на вкус и как приготовить его дома.',
+    all: 'Все', search: 'Найти кофе или страну…', what: 'Что это?', how: 'Как приготовить', more: 'Читать подробнее', none: 'Ничего не найдено.', also: 'Подробное сравнение:', allTypes: 'Гид по видам кофе',
+  },
+}[lang];
+
+// Yazı bağlantıları: translationKey → bu dildeki yazı
+const posts = await getPosts(lang);
+const byKey = new Map(posts.map((p) => [p.data.translationKey, { url: postUrl(p), title: p.data.title }]));
+const typesPost = byKey.get('coffee-types');
+
+const regionKeys = Object.keys(regions) as Region[];
+const items = worldCoffees.map((c) => ({
+  ...c,
+  name: coffeeName(c, lang),
+  country: countryName(c, lang),
+  text: c[lang],
+  post: c.key ? byKey.get(c.key) : undefined,
+}));
+const jsonLd = [{
+  '@context': 'https://schema.org', '@type': 'ItemList', name: L.h1, inLanguage: lang, numberOfItems: count,
+  itemListElement: items.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: `${c.name} (${c.country})` })),
+}];
+---
+
+<BaseLayout lang={lang} title={L.title} description={L.desc} alternates={worldCoffeePages} jsonLd={jsonLd}>
+  <div class="container wrap">
+    <h1>🌍 {L.h1}</h1>
+    <p class="muted lead">{L.lead}</p>
+
+    <div class="tools">
+      <label class="sr-only" for="wc-q">{L.search}</label>
+      <input id="wc-q" type="search" placeholder={L.search} autocomplete="off" />
+      <div class="chips" role="group">
+        <button type="button" class="chip on" data-r="all" aria-pressed="true">{L.all} <span>{count}</span></button>
+        {regionKeys.map((r) => (
+          <button type="button" class="chip" data-r={r} aria-pressed="false">{regions[r][lang]} <span>{items.filter((c) => c.r === r).length}</span></button>
+        ))}
+      </div>
+    </div>
+
+    <div class="grid" id="wc-grid">
+      {items.map((c) => (
+        <details class={`card r-${c.r}`} id={c.id} name="kahve" data-r={c.r} data-s={`${c.name} ${c.n} ${c.country}`.toLocaleLowerCase(lang)}>
+          <summary>
+            <span class="nm">{c.name}</span>
+            <span class="meta"><span class="cty">{c.country}</span><span class="kd">{kinds[c.k][lang]}</span></span>
+          </summary>
+          <div class="body">
+            <h2 class="sub">{L.what}</h2>
+            <p>{c.text.d}</p>
+            <h2 class="sub">{L.how}</h2>
+            <p>{c.text.h}</p>
+            {c.post && <p class="more"><a href={c.post.url}>{L.more}: {c.post.title} →</a></p>}
+          </div>
+        </details>
+      ))}
+    </div>
+    <p id="wc-none" class="muted" hidden>{L.none}</p>
+
+    {typesPost && <p class="muted foot">{L.also} <a href={typesPost.url}>{L.allTypes}</a></p>}
+  </div>
+</BaseLayout>
+
+<style>
+  .wrap { padding-top: 3rem; padding-bottom: 2rem; }
+  .lead { font-size: 1.15rem; max-width: 60ch; }
+  .tools { display: grid; gap: .8rem; margin: 1.25rem 0 1.5rem; }
+  #wc-q { width: 100%; max-width: 32rem; padding: .7rem .9rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: inherit; font: inherit; }
+  .chips { display: flex; flex-wrap: wrap; gap: .45rem; }
+  .chip { border: 1px solid var(--border); background: transparent; color: inherit; border-radius: 999px; padding: .4rem .85rem; font: inherit; font-size: .95rem; cursor: pointer; }
+  .chip span { opacity: .6; font-size: .85em; margin-left: .15rem; }
+  .chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .8rem; align-items: start; }
+  .card { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); border-top: 4px solid var(--rc); }
+  .card[open] { grid-column: 1 / -1; box-shadow: 0 6px 24px rgb(0 0 0 / .08); }
+  .r-mideast { --rc: #b5651d; } .r-europe { --rc: #3d6fb6; } .r-africa { --rc: #4f8a3a; } .r-asia { --rc: #c0392b; } .r-americas { --rc: #8e44ad; }
+  summary { list-style: none; cursor: pointer; padding: .85rem 1rem; display: grid; gap: .3rem; }
+  summary::-webkit-details-marker { display: none; }
+  summary:hover .nm { color: var(--accent); }
+  .nm { font-weight: 700; font-size: 1.08rem; line-height: 1.3; }
+  .meta { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: .88rem; color: var(--muted); }
+  .kd { background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: .05rem .55rem; font-weight: 600; }
+  .body { padding: 0 1rem 1rem; max-width: 70ch; }
+  .sub { font-family: inherit; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: .8rem 0 .2rem; }
+  .body p { margin: 0 0 .4rem; line-height: 1.65; }
+  .more a { font-weight: 600; }
+  .foot { margin-top: 2rem; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+
+<script>
+  const q = document.getElementById('wc-q') as HTMLInputElement;
+  const chips = [...document.querySelectorAll<HTMLButtonElement>('.chip')];
+  const cards = [...document.querySelectorAll<HTMLDetailsElement>('#wc-grid .card')];
+  const none = document.getElementById('wc-none')!;
+  let region = 'all';
+  const norm = (s: string) => s.toLocaleLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i');
+  function apply() {
+    const term = norm(q.value.trim());
+    let shown = 0;
+    for (const c of cards) {
+      const ok = (region === 'all' || c.dataset.r === region) && (!term || norm(c.dataset.s || '').includes(term));
+      c.hidden = !ok;
+      if (ok) shown++;
+    }
+    none.hidden = shown > 0;
+  }
+  chips.forEach((b) => b.addEventListener('click', () => {
+    region = b.dataset.r || 'all';
+    chips.forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+    apply();
+  }));
+  // Arama yapınca bütün bölgelerde ara
+  q.addEventListener('input', () => {
+    if (q.value.trim() && region !== 'all') chips[0].click(); else apply();
+  });
+  // Aynı anda tek kart açık kalsın (name="kahve" desteklemeyen tarayıcılar için de)
+  cards.forEach((c) => c.addEventListener('toggle', () => {
+    if (!c.open) return;
+    cards.forEach((o) => { if (o !== c && o.open) o.open = false; });
+    if (history.replaceState) history.replaceState(null, '', '#' + c.id);
+    const top = c.getBoundingClientRect().top;
+    if (top < 0 || top > innerHeight * 0.6) c.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }));
+  // Adreste #kahve-adi varsa o kartı aç
+  const fromHash = decodeURIComponent(location.hash.slice(1));
+  const target = fromHash && document.getElementById(fromHash);
+  if (target instanceof HTMLDetailsElement) { target.open = true; target.scrollIntoView({ block: 'start' }); }
+</script>

@@ -5,6 +5,7 @@ import { SITE } from '../config';
 import { staticPages, t, type Lang } from '../i18n/ui';
 import { getPosts, postUrl } from '../lib';
 import { communityPages, ct } from '../i18n/community';
+import { worldCoffeePages } from '../i18n/worldCoffees';
 import PhotoViewer from './community/PhotoViewer.astro';
 import Greeting from './Greeting.astro';
 
@@ -50,6 +51,7 @@ const jsonLd = [
         </form>
         <p class="hero-actions">
           <a class="btn" href={staticPages.machineQuiz[lang]}>🧭 {t(lang, 'nav.quiz')}</a>
+          <a class="btn alt" href={worldCoffeePages[lang]}>🌍 {t(lang, 'nav.world')}</a>
           <a class="btn alt" href={staticPages.calculator[lang]}>{t(lang, 'home.cta')}</a>
         </p>
       </div>

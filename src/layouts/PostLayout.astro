@@ -1,5 +1,6 @@
 ---
 import BaseLayout from './BaseLayout.astro';
+import { indexedKeys } from '../focus.mjs';
 import ProductCard from '../components/ProductCard.astro';
 import AdSlot from '../components/AdSlot.astro';
 import PostCard from '../components/PostCard.astro';
@@ -50,7 +51,7 @@ const jsonLd = [
 ];
 ---
 
-<BaseLayout lang={lang} title={title} description={description} alternates={alternates} ogType="article" jsonLd={jsonLd}>
+<BaseLayout lang={lang} title={title} description={description} alternates={alternates} ogType="article" jsonLd={jsonLd} noindex={!indexedKeys.includes(post.data.translationKey)}>
   <article class={`cat-${category}`}>
     <div class="band">
       <header class="container layout"><div class="head">

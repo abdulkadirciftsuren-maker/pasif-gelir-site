@@ -37,8 +37,10 @@ const T = {
       css.textContent =
         '.ny-wrap{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:rgb(20 12 8 / .72);animation:nyIn .4s ease}' +
         '.ny-wrap canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}' +
-        '.ny-box{position:relative;max-width:26rem;width:100%;background:linear-gradient(160deg,#3b2417,#1f130c);color:#fbefe1;border:1px solid #c89b5b;border-radius:20px;padding:1.6rem 1.4rem 1.3rem;text-align:center;box-shadow:0 20px 60px rgb(0 0 0 / .5)}' +
-        '.ny-x{position:absolute;top:.5rem;right:.6rem;background:none;border:0;color:#fbefe1;font-size:1.6rem;line-height:1;cursor:pointer;padding:.3rem .5rem;opacity:.8}' +
+        '.ny-box{position:relative;max-width:26rem;width:100%;background:linear-gradient(160deg,#3b2417,#1f130c);color:#fbefe1;border:1px solid #c89b5b;border-radius:20px;padding:1.6rem 1.4rem 1.3rem;text-align:center;box-shadow:0 20px 60px rgb(0 0 0 / .5);overflow:hidden;isolation:isolate}' +
+        '.ny-box > *{position:relative;z-index:1}' +
+        '.ny-box > canvas.ny-in{position:absolute;inset:0;z-index:0;width:100%;height:100%}' +
+        '.ny-box > .ny-x{position:absolute;top:.5rem;right:.6rem;background:none;border:0;color:#fbefe1;font-size:1.6rem;line-height:1;cursor:pointer;padding:.3rem .5rem;opacity:.8}' +
         '.ny-cup{font-size:2.6rem;line-height:1}' +
         '.ny-year{font-size:3rem;font-weight:800;letter-spacing:.04em;margin:.2rem 0;background:linear-gradient(90deg,#f6d08b,#fff3d6,#e6a85a);-webkit-background-clip:text;background-clip:text;color:transparent}' +
         '.ny-title{font-size:1.35rem;font-weight:700;margin:.2rem 0 .6rem}' +
@@ -67,6 +69,9 @@ const T = {
         '<div class="ny-cd" aria-live="off"></div>' +
         '<p class="ny-wish"></p>' +
         '<button class="ny-ok" type="button"></button>';
+      var boxCanvas = document.createElement('canvas');
+      boxCanvas.className = 'ny-in';
+      box.prepend(boxCanvas);
       wrap.appendChild(canvas);
       wrap.appendChild(box);
       document.body.appendChild(wrap);
@@ -94,39 +99,51 @@ const T = {
         }).join('');
       }
 
-      // Havai fişek (hareket azaltma açıksa çalışmaz)
-      var ctx = canvas.getContext('2d'), parts = [], raf = 0, W = 0, H = 0, last = 0;
+      // Havai fişek: biri arka planda, biri kutunun içinde (hareket azaltma açıksa çalışmaz)
       var colors = ['#f6d08b', '#e6a85a', '#ffffff', '#ff7a59', '#9ad0ff', '#c9a0e0'];
-      function size() {
-        var r = window.devicePixelRatio || 1;
-        W = canvas.clientWidth; H = canvas.clientHeight;
-        canvas.width = W * r; canvas.height = H * r;
-        ctx.setTransform(r, 0, 0, r, 0, 0);
+      function makeFx(cv, opt) {
+        var ctx = cv.getContext('2d'), parts = [], W = 0, H = 0;
+        return {
+          size: function () {
+            var r = window.devicePixelRatio || 1;
+            W = cv.clientWidth; H = cv.clientHeight;
+            cv.width = W * r; cv.height = H * r;
+            ctx.setTransform(r, 0, 0, r, 0, 0);
+          },
+          burst: function (n) {
+            for (var k = 0; k < (n || 1); k++) {
+              var x = W * (0.12 + Math.random() * 0.76), y = H * (0.1 + Math.random() * opt.yMax);
+              var c = colors[Math.floor(Math.random() * colors.length)];
+              for (var i = 0; i < opt.n; i++) {
+                var a = Math.random() * Math.PI * 2, v = (1.5 + Math.random() * 4.5) * opt.speed;
+                parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 60 + Math.random() * 40, c: c });
+              }
+            }
+          },
+          step: function () {
+            ctx.clearRect(0, 0, W, H);
+            for (var i = parts.length - 1; i >= 0; i--) {
+              var p = parts[i];
+              p.x += p.vx; p.y += p.vy; p.vy += 0.05 * opt.speed; p.vx *= 0.985; p.vy *= 0.985; p.life--;
+              if (p.life <= 0) { parts.splice(i, 1); continue; }
+              ctx.globalAlpha = Math.min(1, p.life / 40) * opt.alpha;
+              ctx.fillStyle = p.c;
+              ctx.beginPath(); ctx.arc(p.x, p.y, opt.r, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+          },
+        };
       }
-      function burst(n) {
-        if (reduce) return;
-        for (var k = 0; k < (n || 1); k++) {
-          var x = W * (0.15 + Math.random() * 0.7), y = H * (0.12 + Math.random() * 0.4);
-          var c = colors[Math.floor(Math.random() * colors.length)];
-          for (var i = 0; i < 90; i++) {
-            var a = Math.random() * Math.PI * 2, v = 1.5 + Math.random() * 4.5;
-            parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 60 + Math.random() * 40, c: c });
-          }
-        }
-      }
+      var outer = makeFx(canvas, { n: 90, speed: 1, r: 2.8, alpha: 1, yMax: 0.4 });
+      var inner = makeFx(boxCanvas, { n: 55, speed: 0.6, r: 2.2, alpha: 0.75, yMax: 0.8 });
+      var raf = 0, lastO = 0, lastI = 0;
+      function size() { outer.size(); inner.size(); }
+      function burst(n) { if (reduce) return; outer.burst(n); inner.burst(Math.ceil((n || 1) / 2)); }
       function frame(t) {
         raf = requestAnimationFrame(frame);
-        if (t - last > 550) { burst(1); last = t; }
-        ctx.clearRect(0, 0, W, H);
-        for (var i = parts.length - 1; i >= 0; i--) {
-          var p = parts[i];
-          p.x += p.vx; p.y += p.vy; p.vy += 0.06; p.vx *= 0.985; p.vy *= 0.985; p.life--;
-          if (p.life <= 0) { parts.splice(i, 1); continue; }
-          ctx.globalAlpha = Math.min(1, p.life / 40);
-          ctx.fillStyle = p.c;
-          ctx.beginPath(); ctx.arc(p.x, p.y, 2.8, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.globalAlpha = 1;
+        if (t - lastO > 550) { outer.burst(1); lastO = t; }
+        if (t - lastI > 800) { inner.burst(1); lastI = t; }
+        outer.step(); inner.step();
       }
       if (!reduce) {
         size();

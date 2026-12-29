@@ -1,5 +1,5 @@
 ---
-// Yılbaşı kutlaması: 26 Aralık – 7 Ocak arasında, ilk girişte bir kez açılır.
+// Yılbaşı kutlaması: 26 Aralık – 9 Ocak arasında günde bir kez açılır; 10 Ocak'ta kendiliğinden kaybolur.
 // Yılbaşından önce geri sayım, gece yarısından sonra "Mutlu Yıllar" ve havai fişek gösterir.
 // Her şey JavaScript ile sonradan eklenir, sayfanın HTML'ine (ve Google'a) girmez.
 // Denemek için adrese ?yilbasi=1 (geri sayım) ya da ?yilbasi=2 (kutlama) ekle.
@@ -23,10 +23,10 @@ const T = {
     if (q === '1') { target = new Date(now.getFullYear() + 1, 0, 1); mode = 'cd'; }
     else if (q === '2') { target = new Date(now.getFullYear() + (m === 11 ? 1 : 0), 0, 1); mode = 'hny'; }
     else if (m === 11 && d >= 26) { target = new Date(now.getFullYear() + 1, 0, 1); mode = 'cd'; }
-    else if (m === 0 && d <= 7) { target = new Date(now.getFullYear(), 0, 1); mode = 'hny'; }
+    else if (m === 0 && d <= 9) { target = new Date(now.getFullYear(), 0, 1); mode = 'hny'; }
     else return;
     var year = target.getFullYear();
-    var key = 'fincanla-yilbasi-' + year + '-' + mode;
+    var key = 'fincanla-yilbasi-' + now.getFullYear() + '-' + (m + 1) + '-' + d; // günde bir kez
     if (!q) {
       try { if (localStorage.getItem(key)) return; } catch (e) { /* depolama kapalı: yine göster */ }
     }

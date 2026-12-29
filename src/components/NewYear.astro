@@ -1,0 +1,158 @@
+---
+// Yılbaşı kutlaması: 26 Aralık – 7 Ocak arasında, ilk girişte bir kez açılır.
+// Yılbaşından önce geri sayım, gece yarısından sonra "Mutlu Yıllar" ve havai fişek gösterir.
+// Her şey JavaScript ile sonradan eklenir, sayfanın HTML'ine (ve Google'a) girmez.
+// Denemek için adrese ?yilbasi=1 (geri sayım) ya da ?yilbasi=2 (kutlama) ekle.
+import type { Lang } from '../i18n/ui';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const T = {
+  tr: { before: 'Yeni yıla az kaldı!', after: 'Mutlu Yıllar!', wish: 'Fincanla ailesi olarak yeni yılınızın sağlık, huzur ve bol kahve dolu geçmesini dileriz.', units: ['gün', 'saat', 'dakika', 'saniye'], ok: 'Teşekkürler ☕', close: 'Kapat' },
+  de: { before: 'Bald ist Neujahr!', after: 'Frohes neues Jahr!', wish: 'Die Fincanla-Familie wünscht dir ein gesundes, friedliches neues Jahr mit viel gutem Kaffee.', units: ['Tage', 'Std.', 'Min.', 'Sek.'], ok: 'Danke ☕', close: 'Schließen' },
+  en: { before: 'The New Year is almost here!', after: 'Happy New Year!', wish: 'From the Fincanla family: we wish you a healthy, peaceful new year full of great coffee.', units: ['days', 'hours', 'min', 'sec'], ok: 'Thank you ☕', close: 'Close' },
+  ru: { before: 'Скоро Новый год!', after: 'С Новым годом!', wish: 'Семья Fincanla желает вам здоровья, спокойствия и много вкусного кофе в новом году.', units: ['дн.', 'ч.', 'мин.', 'сек.'], ok: 'Спасибо ☕', close: 'Закрыть' },
+}[lang];
+---
+
+<script is:inline define:vars={{ T }}>
+  (function () {
+    var q = new URLSearchParams(location.search).get('yilbasi');
+    var now = new Date();
+    var m = now.getMonth(), d = now.getDate();
+    var target, mode;
+    if (q === '1') { target = new Date(now.getFullYear() + 1, 0, 1); mode = 'cd'; }
+    else if (q === '2') { target = new Date(now.getFullYear() + (m === 11 ? 1 : 0), 0, 1); mode = 'hny'; }
+    else if (m === 11 && d >= 26) { target = new Date(now.getFullYear() + 1, 0, 1); mode = 'cd'; }
+    else if (m === 0 && d <= 7) { target = new Date(now.getFullYear(), 0, 1); mode = 'hny'; }
+    else return;
+    var year = target.getFullYear();
+    var key = 'fincanla-yilbasi-' + year + '-' + mode;
+    if (!q) {
+      try { if (localStorage.getItem(key)) return; } catch (e) { /* depolama kapalı: yine göster */ }
+    }
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function start() {
+      var css = document.createElement('style');
+      css.textContent =
+        '.ny-wrap{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:rgb(20 12 8 / .72);animation:nyIn .4s ease}' +
+        '.ny-wrap canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}' +
+        '.ny-box{position:relative;max-width:26rem;width:100%;background:linear-gradient(160deg,#3b2417,#1f130c);color:#fbefe1;border:1px solid #c89b5b;border-radius:20px;padding:1.6rem 1.4rem 1.3rem;text-align:center;box-shadow:0 20px 60px rgb(0 0 0 / .5)}' +
+        '.ny-x{position:absolute;top:.5rem;right:.6rem;background:none;border:0;color:#fbefe1;font-size:1.6rem;line-height:1;cursor:pointer;padding:.3rem .5rem;opacity:.8}' +
+        '.ny-cup{font-size:2.6rem;line-height:1}' +
+        '.ny-year{font-size:3rem;font-weight:800;letter-spacing:.04em;margin:.2rem 0;background:linear-gradient(90deg,#f6d08b,#fff3d6,#e6a85a);-webkit-background-clip:text;background-clip:text;color:transparent}' +
+        '.ny-title{font-size:1.35rem;font-weight:700;margin:.2rem 0 .6rem}' +
+        '.ny-cd{display:flex;justify-content:center;gap:.5rem;margin:.6rem 0 .9rem}' +
+        '.ny-cd div{background:rgb(255 255 255 / .08);border:1px solid rgb(200 155 91 / .45);border-radius:12px;min-width:3.8rem;padding:.45rem .3rem}' +
+        '.ny-cd b{display:block;font-size:1.6rem;font-variant-numeric:tabular-nums}' +
+        '.ny-cd span{font-size:.75rem;opacity:.8}' +
+        '.ny-wish{line-height:1.55;margin:.4rem 0 1.1rem;opacity:.95}' +
+        '.ny-ok{background:#e6a85a;color:#2a1a10;border:0;border-radius:999px;padding:.7rem 1.4rem;font:inherit;font-weight:700;cursor:pointer}' +
+        '@keyframes nyIn{from{opacity:0}to{opacity:1}}';
+      document.head.appendChild(css);
+
+      var wrap = document.createElement('div');
+      wrap.className = 'ny-wrap';
+      wrap.setAttribute('role', 'dialog');
+      wrap.setAttribute('aria-modal', 'true');
+      wrap.setAttribute('aria-labelledby', 'ny-title');
+      var canvas = document.createElement('canvas');
+      var box = document.createElement('div');
+      box.className = 'ny-box';
+      box.innerHTML =
+        '<button class="ny-x" type="button" aria-label="' + T.close + '">×</button>' +
+        '<div class="ny-cup" aria-hidden="true">☕🎉</div>' +
+        '<div class="ny-year">' + year + '</div>' +
+        '<div class="ny-title" id="ny-title"></div>' +
+        '<div class="ny-cd" aria-live="off"></div>' +
+        '<p class="ny-wish"></p>' +
+        '<button class="ny-ok" type="button"></button>';
+      wrap.appendChild(canvas);
+      wrap.appendChild(box);
+      document.body.appendChild(wrap);
+      box.querySelector('.ny-wish').textContent = T.wish;
+      box.querySelector('.ny-ok').textContent = T.ok;
+      var title = box.querySelector('.ny-title');
+      var cd = box.querySelector('.ny-cd');
+
+      // Geri sayım: gece yarısı gelince kendiliğinden kutlamaya geçer
+      var timer;
+      function tick() {
+        var left = target - new Date();
+        if (mode === 'hny' || left <= 0) {
+          title.textContent = T.after;
+          cd.remove();
+          clearInterval(timer);
+          burst(10);
+          return;
+        }
+        title.textContent = T.before;
+        var s = Math.floor(left / 1000);
+        var parts = [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60];
+        cd.innerHTML = parts.map(function (v, i) {
+          return '<div><b>' + (i ? String(v).padStart(2, '0') : v) + '</b><span>' + T.units[i] + '</span></div>';
+        }).join('');
+      }
+
+      // Havai fişek (hareket azaltma açıksa çalışmaz)
+      var ctx = canvas.getContext('2d'), parts = [], raf = 0, W = 0, H = 0, last = 0;
+      var colors = ['#f6d08b', '#e6a85a', '#ffffff', '#ff7a59', '#9ad0ff', '#c9a0e0'];
+      function size() {
+        var r = window.devicePixelRatio || 1;
+        W = canvas.clientWidth; H = canvas.clientHeight;
+        canvas.width = W * r; canvas.height = H * r;
+        ctx.setTransform(r, 0, 0, r, 0, 0);
+      }
+      function burst(n) {
+        if (reduce) return;
+        for (var k = 0; k < (n || 1); k++) {
+          var x = W * (0.15 + Math.random() * 0.7), y = H * (0.12 + Math.random() * 0.4);
+          var c = colors[Math.floor(Math.random() * colors.length)];
+          for (var i = 0; i < 90; i++) {
+            var a = Math.random() * Math.PI * 2, v = 1.5 + Math.random() * 4.5;
+            parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 60 + Math.random() * 40, c: c });
+          }
+        }
+      }
+      function frame(t) {
+        raf = requestAnimationFrame(frame);
+        if (t - last > 550) { burst(1); last = t; }
+        ctx.clearRect(0, 0, W, H);
+        for (var i = parts.length - 1; i >= 0; i--) {
+          var p = parts[i];
+          p.x += p.vx; p.y += p.vy; p.vy += 0.06; p.vx *= 0.985; p.vy *= 0.985; p.life--;
+          if (p.life <= 0) { parts.splice(i, 1); continue; }
+          ctx.globalAlpha = Math.min(1, p.life / 40);
+          ctx.fillStyle = p.c;
+          ctx.beginPath(); ctx.arc(p.x, p.y, 2.8, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+      if (!reduce) {
+        size();
+        window.addEventListener('resize', size);
+        burst(3);
+        raf = requestAnimationFrame(frame);
+      }
+      tick();
+      if (mode === 'cd') timer = setInterval(tick, 1000);
+
+      function close() {
+        try { localStorage.setItem(key, '1'); } catch (e) { /* önemli değil */ }
+        cancelAnimationFrame(raf);
+        clearInterval(timer);
+        window.removeEventListener('resize', size);
+        document.removeEventListener('keydown', onKey);
+        wrap.remove();
+      }
+      function onKey(e) { if (e.key === 'Escape') close(); }
+      box.querySelector('.ny-x').addEventListener('click', close);
+      box.querySelector('.ny-ok').addEventListener('click', close);
+      wrap.addEventListener('click', function (e) { if (e.target === wrap) close(); });
+      document.addEventListener('keydown', onKey);
+      box.querySelector('.ny-ok').focus({ preventScroll: true });
+    }
+    // Sayfa açıldıktan kısa bir süre sonra göster
+    setTimeout(start, 1200);
+  })();
+</script>
